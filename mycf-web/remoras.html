@@ -1,0 +1,351 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Remoras - Michelin Connected Fleet</title>
+    <script src="https://unpkg.com/vue@3/dist/vue.global.js"></script>
+    <script src="https://cdn.tailwindcss.com"></script>
+    <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.4.0/css/all.min.css">
+    <style>
+        body {
+            font-family: 'Segoe UI', Tahoma, Geneva, Verdana, sans-serif;
+            background-color: #f3f4f6;
+            overflow: hidden;
+        }
+        .sidebar-active {
+            background-color: #facc15; /* Michelin Yellow */
+            color: #1e3a8a; /* Dark Blue */
+        }
+        .sidebar-item:hover:not(.sidebar-active) {
+            background-color: rgba(255, 255, 255, 0.1);
+        }
+        .custom-scrollbar::-webkit-scrollbar {
+            width: 6px;
+        }
+        .custom-scrollbar::-webkit-scrollbar-track {
+            background: #f1f1f1;
+        }
+        .custom-scrollbar::-webkit-scrollbar-thumb {
+            background: #ccc;
+            border-radius: 3px;
+        }
+        .widget {
+            transition: all 0.3s ease;
+        }
+        .widget:hover {
+            transform: translateY(-2px);
+            box-shadow: 0 4px 12px rgba(0, 0, 0, 0.15);
+        }
+        .dragging {
+            opacity: 0.5;
+        }
+        .drag-over {
+            background-color: #f0f9ff;
+            border: 2px dashed #3b82f6;
+        }
+        .widget-grid {
+            display: grid;
+            grid-template-columns: repeat(auto-fit, minmax(300px, 1fr));
+            gap: 1rem;
+        }
+    </style>
+</head>
+<body>
+    <div id="app" class="flex h-screen w-full text-sm">
+        <!-- Sidebar Navigation -->
+        <aside class="w-64 bg-[#1e3a8a] text-white flex flex-col shrink-0">
+            <div class="p-4 border-b border-blue-800">
+                <div class="flex items-center space-x-2">
+                    <div class="font-bold text-lg italic tracking-tighter">
+                        <span class="text-white">MICHELIN</span>
+                        <span class="text-xs block text-blue-200 uppercase -mt-1 font-normal tracking-widest">Connected Fleet</span>
+                    </div>
+                </div>
+            </div>
+
+            <nav class="flex-1 overflow-y-auto py-2">
+                <div v-for="item in navItems" :key="item.label" 
+                     :class="['flex items-center px-4 py-3 cursor-pointer sidebar-item', item.active ? 'sidebar-active' : '']"
+                     @click="handleNavClick(item)">
+                    <i :class="[item.icon, 'w-6 mr-3 text-lg']"></i>
+                    <span class="font-medium">{{ item.label }}</span>
+                </div>
+            </nav>
+
+            <div class="p-4 border-t border-blue-800 text-xs text-blue-300">
+                <div class="flex items-center space-x-2 cursor-pointer hover:text-white">
+                    <i class="fa-solid fa-angles-left"></i>
+                    <span>Collapse</span>
+                </div>
+            </div>
+        </aside>
+
+        <!-- Main Content Area -->
+        <main class="flex-1 flex flex-col overflow-hidden">
+            <!-- Top Header -->
+            <header class="h-14 bg-white border-b flex items-center justify-between px-6 shrink-0">
+                <div class="flex space-x-6 h-full">
+                    <div v-for="tab in headerTabs" :key="tab" 
+                         :class="['flex items-center px-2 cursor-pointer border-b-2 transition-colors', tab === activeTab ? 'border-blue-700 text-blue-700 font-bold' : 'border-transparent text-gray-500']"
+                         @click="activeTab = tab">
+                        {{ tab }}
+                    </div>
+                </div>
+                <div class="flex items-center space-x-4 text-gray-500">
+                    <i class="fa-solid fa-magnifying-glass cursor-pointer"></i>
+                    <i class="fa-solid fa-th-large cursor-pointer"></i>
+                    <i class="fa-solid fa-bell cursor-pointer hover:text-blue-600"></i>
+                    <i class="fa-solid fa-question-circle cursor-pointer hover:text-blue-600"></i>
+                    <div class="w-8 h-8 bg-blue-700 text-white rounded-full flex items-center justify-center font-bold text-xs">MI</div>
+                </div>
+            </header>
+
+            <!-- Dashboard Content -->
+            <div class="flex-1 p-6 bg-gray-50 overflow-auto">
+                <div class="mb-6 flex justify-between items-center">
+                    <h1 class="text-2xl font-bold text-gray-800">Remoras Dashboard</h1>
+                    <button @click="showWidgetPanel = !showWidgetPanel" 
+                            class="bg-blue-600 text-white px-4 py-2 rounded-lg hover:bg-blue-700 transition-colors flex items-center space-x-2">
+                        <i class="fa-solid fa-plus"></i>
+                        <span>Add Widget</span>
+                    </button>
+                </div>
+
+                <!-- Widget Panel -->
+                <div v-if="showWidgetPanel" class="mb-6 p-4 bg-white rounded-lg shadow-md">
+                    <h3 class="text-lg font-semibold mb-3">Available Widgets</h3>
+                    <div class="grid grid-cols-2 md:grid-cols-5 gap-3">
+                        <div v-for="widget in availableWidgets" :key="widget.id"
+                             @click="addWidget(widget)"
+                             class="p-3 border-2 border-dashed border-gray-300 rounded-lg cursor-pointer hover:border-blue-500 hover:bg-blue-50 text-center">
+                            <i :class="[widget.icon, 'text-2xl mb-2']"></i>
+                            <p class="text-sm font-medium">{{ widget.name }}</p>
+                        </div>
+                    </div>
+                </div>
+
+                <!-- Dashboard Grid -->
+                <div class="widget-grid"
+                     @drop="handleDrop"
+                     @dragover="handleDragOver"
+                     @dragleave="handleDragLeave">
+                    <div v-for="widget in dashboardWidgets" :key="widget.id"
+                         draggable="true"
+                         :data-widget-id="widget.id"
+                         @dragstart="handleDragStart(widget, $event)"
+                         @dragend="handleDragEnd"
+                         class="widget bg-white rounded-lg shadow-md p-4 relative">
+                        <button @click="removeWidget(widget.id)" 
+                                class="absolute top-2 right-2 text-gray-400 hover:text-red-500">
+                            <i class="fa-solid fa-times"></i>
+                        </button>
+                        <div class="flex items-center mb-3">
+                            <i :class="[widget.icon, 'text-xl mr-3 text-blue-600']"></i>
+                            <h3 class="text-lg font-semibold">{{ widget.name }}</h3>
+                        </div>
+                        <div class="widget-content">
+                            <component :is="widget.component"></component>
+                        </div>
+                    </div>
+                </div>
+            </div>
+        </main>
+    </div>
+
+    <script>
+        const { createApp, ref } = Vue;
+
+        // Widget Components
+        const VehicleStatusWidget = {
+            template: `
+                <div class="space-y-2">
+                    <div class="flex justify-between items-center">
+                        <span class="text-sm text-gray-600">Active Vehicles</span>
+                        <span class="text-lg font-bold text-green-600">24</span>
+                    </div>
+                    <div class="flex justify-between items-center">
+                        <span class="text-sm text-gray-600">Idle Vehicles</span>
+                        <span class="text-lg font-bold text-orange-600">8</span>
+                    </div>
+                    <div class="flex justify-between items-center">
+                        <span class="text-sm text-gray-600">Maintenance</span>
+                        <span class="text-lg font-bold text-red-600">3</span>
+                    </div>
+                </div>
+            `
+        };
+
+        const FuelEfficiencyWidget = {
+            template: `
+                <div>
+                    <div class="text-center mb-3">
+                        <div class="text-3xl font-bold text-blue-600">7.2</div>
+                        <div class="text-sm text-gray-600">Avg L/100km</div>
+                    </div>
+                    <div class="w-full bg-gray-200 rounded-full h-2">
+                        <div class="bg-blue-600 h-2 rounded-full" style="width: 72%"></div>
+                    </div>
+                    <div class="text-xs text-gray-500 mt-1">12% improvement this month</div>
+                </div>
+            `
+        };
+
+        const RouteOptimizationWidget = {
+            template: `
+                <div class="space-y-2">
+                    <div class="flex items-center justify-between">
+                        <span class="text-sm text-gray-600">Active Routes</span>
+                        <span class="font-bold text-blue-600">12</span>
+                    </div>
+                    <div class="flex items-center justify-between">
+                        <span class="text-sm text-gray-600">Optimized Today</span>
+                        <span class="font-bold text-green-600">8</span>
+                    </div>
+                    <div class="text-xs text-gray-500">Saved 245 km this week</div>
+                </div>
+            `
+        };
+
+        const DriverPerformanceWidget = {
+            template: `
+                <div>
+                    <div class="space-y-3">
+                        <div>
+                            <div class="flex justify-between text-sm mb-1">
+                                <span>Score</span>
+                                <span class="font-bold">8.5/10</span>
+                            </div>
+                            <div class="w-full bg-gray-200 rounded-full h-2">
+                                <div class="bg-green-500 h-2 rounded-full" style="width: 85%"></div>
+                            </div>
+                        </div>
+                        <div class="text-xs text-gray-500">Top driver: José Torne</div>
+                    </div>
+                </div>
+            `
+        };
+
+        const MaintenanceAlertsWidget = {
+            template: `
+                <div class="space-y-2">
+                    <div class="flex items-center p-2 bg-red-50 rounded">
+                        <i class="fa-solid fa-exclamation-triangle text-red-500 mr-2"></i>
+                        <span class="text-sm">Oil change due - 2 vehicles</span>
+                    </div>
+                    <div class="flex items-center p-2 bg-orange-50 rounded">
+                        <i class="fa-solid fa-wrench text-orange-500 mr-2"></i>
+                        <span class="text-sm">Tire rotation - 1 vehicle</span>
+                    </div>
+                </div>
+            `
+        };
+
+        createApp({
+            setup() {
+                const activeTab = ref('Dashboard');
+                const showWidgetPanel = ref(false);
+                const dashboardWidgets = ref([]);
+                const draggedWidget = ref(null);
+                
+                const handleNavClick = (item) => {
+                    if (item.label === 'Live Map & Journeys') {
+                        window.location.href = 'index.html';
+                    }
+                };
+
+                const availableWidgets = [
+                    { id: 'vehicle-status', name: 'Vehicle Status', icon: 'fa-solid fa-truck', component: VehicleStatusWidget },
+                    { id: 'fuel-efficiency', name: 'Fuel Efficiency', icon: 'fa-solid fa-gas-pump', component: FuelEfficiencyWidget },
+                    { id: 'route-optimization', name: 'Route Optimization', icon: 'fa-solid fa-route', component: RouteOptimizationWidget },
+                    { id: 'driver-performance', name: 'Driver Performance', icon: 'fa-solid fa-user-tie', component: DriverPerformanceWidget },
+                    { id: 'maintenance-alerts', name: 'Maintenance Alerts', icon: 'fa-solid fa-tools', component: MaintenanceAlertsWidget }
+                ];
+
+                const addWidget = (widget) => {
+                    if (!dashboardWidgets.value.find(w => w.id === widget.id)) {
+                        dashboardWidgets.value.push({...widget});
+                    }
+                    showWidgetPanel.value = false;
+                };
+
+                const removeWidget = (widgetId) => {
+                    dashboardWidgets.value = dashboardWidgets.value.filter(w => w.id !== widgetId);
+                };
+
+                const handleDragStart = (widget, event) => {
+                    draggedWidget.value = widget;
+                    event.target.classList.add('dragging');
+                };
+
+                const handleDragEnd = (event) => {
+                    event.target.classList.remove('dragging');
+                    draggedWidget.value = null;
+                };
+
+                const handleDragOver = (event) => {
+                    event.preventDefault();
+                    event.currentTarget.classList.add('drag-over');
+                };
+
+                const handleDragLeave = (event) => {
+                    event.currentTarget.classList.remove('drag-over');
+                };
+
+                const handleDrop = (event) => {
+                    event.preventDefault();
+                    event.currentTarget.classList.remove('drag-over');
+                    
+                    if (draggedWidget.value) {
+                        const draggedIndex = dashboardWidgets.value.findIndex(w => w.id === draggedWidget.value.id);
+                        const targetElement = event.target.closest('.widget');
+                        
+                        if (targetElement) {
+                            const targetId = targetElement.getAttribute('data-widget-id');
+                            const targetIndex = dashboardWidgets.value.findIndex(w => w.id === targetId);
+                            
+                            if (draggedIndex !== -1 && targetIndex !== -1 && draggedIndex !== targetIndex) {
+                                const [removed] = dashboardWidgets.value.splice(draggedIndex, 1);
+                                dashboardWidgets.value.splice(targetIndex, 0, removed);
+                            }
+                        }
+                    }
+                };
+                
+                const navItems = [
+                    { label: 'Live Map & Journeys', icon: 'fa-solid fa-location-arrow', active: false },
+                    { label: 'Remoras', icon: 'fa-solid fa-fish', active: true },
+                    { label: 'Drivers, Vehicles & Rep...', icon: 'fa-solid fa-users', active: false },
+                    { label: 'Fleet insights', icon: 'fa-solid fa-chart-line', active: false },
+                    { label: 'Job Management', icon: 'fa-solid fa-list-check', active: false },
+                    { label: 'Electric vehicles', icon: 'fa-solid fa-bolt', active: false },
+                    { label: 'IFTA reporting', icon: 'fa-solid fa-file-contract', active: false },
+                    { label: 'Temperature', icon: 'fa-solid fa-thermometer-half', active: false },
+                    { label: 'Drivers', icon: 'fa-solid fa-user-circle', active: false },
+                    { label: 'Watea', icon: 'fa-solid fa-w', active: false },
+                    { label: 'Settings, Alerts & Locati...', icon: 'fa-solid fa-sliders', active: false },
+                ];
+
+                const headerTabs = ['Dashboard'];
+
+                return {
+                    navItems,
+                    headerTabs,
+                    activeTab,
+                    handleNavClick,
+                    showWidgetPanel,
+                    dashboardWidgets,
+                    availableWidgets,
+                    addWidget,
+                    removeWidget,
+                    handleDragStart,
+                    handleDragEnd,
+                    handleDragOver,
+                    handleDragLeave,
+                    handleDrop
+                };
+            }
+        }).mount('#app');
+    </script>
+</body>
+</html>

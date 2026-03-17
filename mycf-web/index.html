@@ -1,0 +1,375 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Michelin Connected Fleet Clone</title>
+    <script src="https://unpkg.com/vue@3/dist/vue.global.js"></script>
+    <script src="https://cdn.tailwindcss.com"></script>
+    <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.4.0/css/all.min.css">
+    <style>
+        body {
+            font-family: 'Segoe UI', Tahoma, Geneva, Verdana, sans-serif;
+            background-color: #f3f4f6;
+            overflow: hidden;
+        }
+        .sidebar-active {
+            background-color: #facc15; /* Michelin Yellow */
+            color: #1e3a8a; /* Dark Blue */
+        }
+        .sidebar-item:hover:not(.sidebar-active) {
+            background-color: rgba(255, 255, 255, 0.1);
+        }
+        .map-container {
+            background-image: url('https://upload.wikimedia.org/wikipedia/commons/e/ea/BlankMap-World6.svg');
+            background-size: cover;
+            background-position: center;
+        }
+        .vehicle-popup {
+            box-shadow: 0 10px 25px -5px rgba(0, 0, 0, 0.1), 0 8px 10px -6px rgba(0, 0, 0, 0.1);
+        }
+        .custom-scrollbar::-webkit-scrollbar {
+            width: 6px;
+        }
+        .custom-scrollbar::-webkit-scrollbar-track {
+            background: #f1f1f1;
+        }
+        .custom-scrollbar::-webkit-scrollbar-thumb {
+            background: #ccc;
+            border-radius: 3px;
+        }
+        .status-bar {
+            height: 4px;
+            border-radius: 2px;
+        }
+    </style>
+</head>
+<body>
+    <div id="app" class="flex h-screen w-full text-sm">
+        <!-- Sidebar Navigation -->
+        <aside class="w-64 bg-[#1e3a8a] text-white flex flex-col shrink-0">
+            <div class="p-4 border-b border-blue-800">
+                <div class="flex items-center space-x-2">
+                    <div class="font-bold text-lg italic tracking-tighter">
+                        <span class="text-white">MICHELIN</span>
+                        <span class="text-xs block text-blue-200 uppercase -mt-1 font-normal tracking-widest">Connected Fleet</span>
+                    </div>
+                </div>
+            </div>
+
+            <nav class="flex-1 overflow-y-auto py-2">
+                <div v-for="item in navItems" :key="item.label" 
+                     :class="['flex items-center px-4 py-3 cursor-pointer sidebar-item', item.active ? 'sidebar-active' : '']"
+                     @click="handleNavClick(item)">
+                    <i :class="[item.icon, 'w-6 mr-3 text-lg']"></i>
+                    <span class="font-medium">{{ item.label }}</span>
+                </div>
+            </nav>
+
+            <div class="p-4 border-t border-blue-800 text-xs text-blue-300">
+                <div class="flex items-center space-x-2 cursor-pointer hover:text-white">
+                    <i class="fa-solid fa-angles-left"></i>
+                    <span>Collapse</span>
+                </div>
+            </div>
+        </aside>
+
+        <!-- Main Content Area -->
+        <main class="flex-1 flex flex-col overflow-hidden">
+            <!-- Top Header -->
+            <header class="h-14 bg-white border-b flex items-center justify-between px-6 shrink-0">
+                <div class="flex space-x-6 h-full">
+                    <div v-for="tab in headerTabs" :key="tab" 
+                         :class="['flex items-center px-2 cursor-pointer border-b-2 transition-colors', tab === activeTab ? 'border-blue-700 text-blue-700 font-bold' : 'border-transparent text-gray-500']"
+                         @click="activeTab = tab">
+                        {{ tab }}
+                    </div>
+                </div>
+                <div class="flex items-center space-x-4 text-gray-500">
+                    <i class="fa-solid fa-magnifying-glass cursor-pointer"></i>
+                    <i class="fa-solid fa-th-large cursor-pointer"></i>
+                    <i class="fa-solid fa-bell cursor-pointer"></i>
+                    <i class="fa-solid fa-question-circle cursor-pointer"></i>
+                    <div class="w-8 h-8 bg-blue-700 text-white rounded-full flex items-center justify-center font-bold text-xs">MI</div>
+                </div>
+            </header>
+
+            <!-- Sub Header / Filters -->
+            <div class="bg-white border-b px-6 py-2 flex items-center justify-between shrink-0 shadow-sm z-10">
+                <div class="flex items-center space-x-8">
+                    <div>
+                        <span class="text-[10px] text-gray-400 uppercase font-bold block">Vehicles</span>
+                        <div class="flex items-center space-x-1 cursor-pointer">
+                            <span class="font-bold">INT2_AUTOMATION_FT</span>
+                            <i class="fa-solid fa-chevron-down text-[10px]"></i>
+                        </div>
+                    </div>
+                    <div>
+                        <span class="text-[10px] text-gray-400 uppercase font-bold block">Tags</span>
+                        <div class="flex items-center space-x-1 cursor-pointer">
+                            <span>None</span>
+                            <i class="fa-solid fa-chevron-down text-[10px]"></i>
+                        </div>
+                    </div>
+                    <div>
+                        <span class="text-[10px] text-gray-400 uppercase font-bold block">Filters</span>
+                        <div class="flex items-center space-x-1 cursor-pointer">
+                            <span>Selection</span>
+                            <i class="fa-solid fa-chevron-down text-[10px]"></i>
+                        </div>
+                    </div>
+                    <div class="flex items-center space-x-2 border-l pl-8">
+                        <span class="text-xs font-bold text-gray-500">MAP</span>
+                        <div class="w-10 h-5 bg-gray-200 rounded-full relative p-0.5 cursor-pointer">
+                            <div class="w-4 h-4 bg-white rounded-full shadow-sm"></div>
+                        </div>
+                        <span class="text-xs font-bold text-gray-400">TABLE</span>
+                    </div>
+                </div>
+
+                <div class="flex items-center space-x-6 text-xs font-bold">
+                    <div class="flex items-center space-x-1"><span class="text-gray-400">Not Today</span> <span class="bg-gray-100 px-2 py-0.5 rounded text-gray-700">26</span></div>
+                    <div class="flex items-center space-x-1"><span class="text-gray-400">Driving</span> <span class="bg-green-100 px-2 py-0.5 rounded text-green-700">2</span></div>
+                    <div class="flex items-center space-x-1"><span class="text-gray-400">Idling</span> <span class="bg-orange-100 px-2 py-0.5 rounded text-orange-700">0</span></div>
+                    <div class="flex items-center space-x-1"><span class="text-gray-400">Stopped</span> <span class="bg-red-100 px-2 py-0.5 rounded text-red-700">26</span></div>
+                    <div class="flex items-center space-x-1"><span class="text-gray-400">Towed</span> <span class="bg-blue-100 px-2 py-0.5 rounded text-blue-700">0</span></div>
+                    <div class="flex items-center space-x-1"><span class="text-gray-400">Charging</span> <span class="bg-cyan-100 px-2 py-0.5 rounded text-cyan-700">2</span></div>
+                </div>
+            </div>
+
+            <!-- Content Body -->
+            <div class="flex-1 flex overflow-hidden relative">
+                <!-- Vehicle List Sidebar -->
+                <div class="w-80 bg-white border-r flex flex-col shrink-0">
+                    <div class="p-3 border-b flex justify-between items-center">
+                        <span class="text-xs text-gray-400">Sort By <span class="text-gray-700 font-bold">Recent</span> <i class="fa-solid fa-chevron-down ml-1"></i></span>
+                    </div>
+                    <div class="flex-1 overflow-y-auto custom-scrollbar">
+                        <div v-for="v in vehicles" :key="v.id" 
+                             class="p-4 border-b hover:bg-blue-50 cursor-pointer transition-colors relative"
+                             @click="selectedVehicle = v">
+                            <div class="flex items-start justify-between">
+                                <div class="flex space-x-3">
+                                    <div :class="['mt-1', v.status === 'Driving' ? 'text-green-500' : 'text-red-500']">
+                                        <i class="fa-solid fa-truck"></i>
+                                    </div>
+                                    <div>
+                                        <h3 class="font-bold text-gray-800 leading-none">{{ v.id }}</h3>
+                                        <p class="text-[11px] text-gray-400 mt-1">{{ v.driver }}</p>
+                                        <p class="text-[11px] text-gray-400">{{ v.group }}</p>
+                                        <div v-if="v.address" class="mt-2 text-[11px] text-blue-600 flex items-center">
+                                            <i class="fa-solid fa-location-dot mr-1"></i>
+                                            <span class="truncate w-40">UniversalSearchLocation</span>
+                                        </div>
+                                    </div>
+                                </div>
+                                <div class="text-[10px] text-gray-400 text-right">
+                                    <div>Today</div>
+                                    <div>{{ v.time }}</div>
+                                </div>
+                            </div>
+                            <div v-if="v.id === 'Veh2552640075'" class="absolute right-2 bottom-2 text-gray-300">
+                                <i class="fa-solid fa-ellipsis-vertical"></i>
+                            </div>
+                        </div>
+                    </div>
+                </div>
+
+                <!-- Map Area -->
+                <div class="flex-1 relative map-container bg-[#cadcfc]">
+                    <!-- Map Controls Overlay -->
+                    <div class="absolute top-4 right-4 flex flex-col space-y-2">
+                        <div class="bg-white p-2 rounded shadow-md cursor-pointer hover:bg-gray-50 flex flex-col items-center">
+                            <input type="text" placeholder="Search" class="border p-1 text-xs w-48 rounded mb-1 outline-none">
+                        </div>
+                        <div class="bg-white p-2 rounded shadow-md cursor-pointer hover:bg-gray-50">
+                            <i class="fa-solid fa-layer-group text-gray-600"></i>
+                        </div>
+                        <div class="bg-white p-2 rounded shadow-md cursor-pointer hover:bg-gray-50">
+                            <i class="fa-solid fa-location-crosshairs text-gray-600"></i>
+                        </div>
+                    </div>
+
+                    <div class="absolute bottom-4 right-4 flex flex-col space-y-2">
+                         <div class="bg-white rounded shadow-md overflow-hidden flex flex-col">
+                            <button class="p-2 border-b hover:bg-gray-50 text-xl">+</button>
+                            <button class="p-2 hover:bg-gray-50 text-xl">−</button>
+                        </div>
+                        <div class="bg-white p-2 rounded shadow-md cursor-pointer hover:bg-gray-50">
+                            <i class="fa-solid fa-street-view text-orange-400 text-xl"></i>
+                        </div>
+                    </div>
+
+                    <!-- Vehicle Markers (Simulated) -->
+                    <div v-for="marker in markers" :key="marker.id" 
+                         class="absolute cursor-pointer transform -translate-x-1/2 -translate-y-1/2 transition-transform hover:scale-110"
+                         :style="{ top: marker.top, left: marker.left }">
+                        <div :class="['p-1 rounded-sm shadow-sm', marker.color === 'green' ? 'bg-green-500' : 'bg-red-500']">
+                            <i class="fa-solid fa-truck text-white text-[10px]"></i>
+                        </div>
+                    </div>
+
+                    <!-- Vehicle Detail Popup (Visible on Screenshot) -->
+                    <div v-if="selectedVehicle" 
+                         class="absolute top-1/2 left-1/2 -translate-x-1/2 -translate-y-1/2 w-[520px] bg-white rounded-lg vehicle-popup overflow-hidden z-20">
+                        <!-- Popup Header -->
+                        <div class="p-4 flex items-center justify-between">
+                            <div class="flex items-center space-x-3">
+                                <h2 class="text-lg font-bold">{{ selectedVehicle.id }}</h2>
+                                <i class="fa-regular fa-copy text-blue-500 cursor-pointer text-sm"></i>
+                            </div>
+                            <div class="flex items-center space-x-3">
+                                <button class="px-3 py-1.5 border rounded-full text-xs font-bold hover:bg-gray-50">Track This Vehicle</button>
+                                <button class="px-3 py-1.5 bg-blue-700 text-white rounded-full text-xs font-bold hover:bg-blue-800">Show Journey</button>
+                                <i class="fa-solid fa-times text-gray-400 cursor-pointer ml-2" @click="selectedVehicle = null"></i>
+                            </div>
+                        </div>
+
+                        <!-- Mini Stats Grid -->
+                        <div class="px-4 pb-4 grid grid-cols-3 gap-4 border-b">
+                            <div>
+                                <span class="text-[10px] text-gray-400 font-bold uppercase block">Driver</span>
+                                <span class="text-sm">{{ selectedVehicle.driver }}</span>
+                            </div>
+                            <div>
+                                <span class="text-[10px] text-gray-400 font-bold uppercase block">Co-driver</span>
+                                <span class="text-sm">Unknown</span>
+                            </div>
+                            <div>
+                                <span class="text-[10px] text-gray-400 font-bold uppercase block text-right">Last Update</span>
+                                <span class="text-[11px] block text-right font-medium">11/03/2026 19:37:30</span>
+                            </div>
+                        </div>
+
+                        <div class="px-4 py-2 bg-gray-50 border-b">
+                            <span class="text-[10px] text-gray-400 font-bold uppercase block">Groups</span>
+                            <span class="text-xs font-medium">{{ selectedVehicle.group }}</span>
+                        </div>
+
+                        <!-- Tabs -->
+                        <div class="flex border-b text-xs">
+                            <div v-for="tab in detailsTabs" :key="tab"
+                                 :class="['px-5 py-3 cursor-pointer border-b-2 font-bold', tab === activeDetailTab ? 'border-blue-700 text-blue-700' : 'border-transparent text-gray-400']"
+                                 @click="activeDetailTab = tab">
+                                {{ tab }}
+                            </div>
+                        </div>
+
+                        <!-- Active Detail Content -->
+                        <div class="p-4 flex">
+                            <div class="flex-1 pr-4">
+                                <div class="mb-4">
+                                    <span class="text-[10px] text-gray-400 font-bold uppercase block">Address</span>
+                                    <div class="flex items-start space-x-1 mt-1">
+                                        <p class="text-xs leading-relaxed font-medium">Location near Elland Road (A643), Beeston, Leeds, LS11 8, UK</p>
+                                        <i class="fa-solid fa-chevron-down text-[10px] text-blue-600 mt-1"></i>
+                                    </div>
+                                </div>
+                                <div>
+                                    <span class="text-[10px] text-gray-400 font-bold uppercase block">Status</span>
+                                    <p class="text-sm font-bold mt-1">{{ selectedVehicle.status }} 56 km/h</p>
+                                </div>
+                                <div class="mt-6">
+                                    <div class="flex justify-between text-[10px] text-gray-400 mb-2">
+                                        <span>Activity <strong>23 h 2 min 29 secs</strong> since last event</span>
+                                    </div>
+                                    <div class="flex w-full overflow-hidden status-bar">
+                                        <div class="bg-green-500 h-full" style="width: 65%"></div>
+                                        <div class="bg-orange-500 h-full" style="width: 5%"></div>
+                                        <div class="bg-red-500 h-full" style="width: 30%"></div>
+                                    </div>
+                                    <div class="flex justify-between text-[10px] mt-2 text-gray-500">
+                                        <span>Driving <strong class="text-gray-800">13 h 51 min</strong></span>
+                                        <span>Idling <strong class="text-gray-800">0 min</strong></span>
+                                        <span>Stopped <strong class="text-gray-800">4 h 18 min</strong></span>
+                                    </div>
+                                </div>
+                            </div>
+                            <div class="w-48 h-32 bg-gray-200 rounded overflow-hidden relative group">
+                                <img src="https://images.unsplash.com/photo-1542385151-efd9000785a0?auto=format&fit=crop&q=80&w=400" alt="Street View" class="w-full h-full object-cover grayscale">
+                                <div class="absolute inset-0 bg-black/20 flex items-center justify-center opacity-0 group-hover:opacity-100 transition-opacity">
+                                    <span class="bg-white px-2 py-1 rounded text-[10px] font-bold">STREET VIEW</span>
+                                </div>
+                                <div class="absolute bottom-1 right-1">
+                                    <img src="https://upload.wikimedia.org/wikipedia/commons/2/2f/Google_2015_logo.svg" class="h-3 filter brightness-0 invert" alt="Google">
+                                </div>
+                            </div>
+                        </div>
+                    </div>
+                </div>
+            </div>
+        </main>
+    </div>
+
+    <script>
+        const { createApp, ref, onMounted } = Vue;
+
+        createApp({
+            setup() {
+                const activeTab = ref('Live positions');
+                const activeDetailTab = ref('Activity');
+                
+                const handleNavClick = (item) => {
+                    if (item.label === 'Remoras') {
+                        window.location.href = 'remoras.html';
+                    }
+                };
+                
+                const navItems = [
+                    { label: 'Live Map & Journeys', icon: 'fa-solid fa-location-arrow', active: true },
+                    { label: 'Remoras', icon: 'fa-solid fa-fish', active: false },
+                    { label: 'Drivers, Vehicles & Rep...', icon: 'fa-solid fa-users', active: false },
+                    { label: 'Fleet insights', icon: 'fa-solid fa-chart-line', active: false },
+                    { label: 'Job Management', icon: 'fa-solid fa-list-check', active: false },
+                    { label: 'Electric vehicles', icon: 'fa-solid fa-bolt', active: false },
+                    { label: 'IFTA reporting', icon: 'fa-solid fa-file-contract', active: false },
+                    { label: 'Temperature', icon: 'fa-solid fa-thermometer-half', active: false },
+                    { label: 'Drivers', icon: 'fa-solid fa-user-circle', active: false },
+                    { label: 'Watea', icon: 'fa-solid fa-w', active: false },
+                    { label: 'Settings, Alerts & Locati...', icon: 'fa-solid fa-sliders', active: false },
+                ];
+
+                const headerTabs = ['Live positions', 'Journeys', 'Find nearest', 'Been there', 'Plan a trip', 'Route planner'];
+
+                const detailsTabs = ['Activity', 'Temperature', 'Fuel & Range', 'Tyre'];
+
+                const vehicles = ref([
+                    { id: 'Veh2552640075', driver: 'Unknown Driver', group: 'INT2_AUTOMATION_FT', time: '19:37', status: 'Driving', address: true },
+                    { id: 'name34070333373800', driver: 'José Torne', group: 'name34055476245500', time: '19:35', status: 'Stopped', address: true },
+                    { id: 'name3405576949500', driver: 'Gregor Czernik', group: 'name34055476245500', time: '19:35', status: 'Stopped', address: true },
+                    { id: 'Veh2552640055', driver: 'Unknown Driver', group: 'INT2_AUTOMATION_FT', time: '19:33', status: 'Stopped', address: true },
+                    { id: 'Veh2552640019_ColdChain', driver: 'coldChainDriver0001', group: 'Denmark, secondary_denmark', time: '19:32', status: 'Stopped', address: true },
+                    { id: 'Veh2552640092', driver: 'Unknown Driver', group: 'Maintenance', time: '19:31', status: 'Stopped', address: true },
+                    { id: 'Veh2552640091', driver: 'Unknown Driver', group: 'Maintenance', time: '19:31', status: 'Stopped', address: true },
+                    { id: 'Veh2552640089', driver: 'Unknown Driver', group: 'Maintenance', time: '19:23', status: 'Stopped', address: true }
+                ]);
+
+                const markers = [
+                    { id: 1, top: '40%', left: '80%', color: 'green' },
+                    { id: 2, top: '42%', left: '82%', color: 'red' },
+                    { id: 3, top: '45%', left: '78%', color: 'red' },
+                    { id: 4, top: '38%', left: '75%', color: 'green' },
+                    { id: 5, top: '50%', left: '40%', color: 'red' },
+                    { id: 6, top: '55%', left: '42%', color: 'red' },
+                    { id: 7, top: '70%', left: '55%', color: 'red' },
+                    { id: 8, top: '65%', left: '15%', color: 'red' },
+                ];
+
+                const selectedVehicle = ref(vehicles.value[0]);
+
+                return {
+                    navItems,
+                    headerTabs,
+                    activeTab,
+                    vehicles,
+                    markers,
+                    selectedVehicle,
+                    detailsTabs,
+                    activeDetailTab,
+                    handleNavClick
+                };
+            }
+        }).mount('#app');
+    </script>
+</body>
+</html>
