@@ -134,6 +134,7 @@
 
             <!-- Dashboard Content -->
             <div class="flex-1 p-6 bg-gray-50 overflow-auto">
+            <div class="flex-1 p-6 bg-gray-50 overflow-auto">
                 <div class="mb-6 flex justify-between items-center">
                     <h1 class="text-2xl font-bold text-gray-800">Remoras Dashboard</h1>
                     <button @click="showWidgetPanel = !showWidgetPanel" 
@@ -242,11 +243,11 @@
                 };
 
                 const availableWidgets = [
-                    { id: 'vehicle-status', name: 'Vehicle Status', icon: 'fa-solid fa-truck', component: VehicleStatusWidget, selectedSize: 'small' },
-                    { id: 'fuel-efficiency', name: 'Fuel Efficiency', icon: 'fa-solid fa-gas-pump', component: FuelEfficiencyWidget, selectedSize: 'small' },
-                    { id: 'route-optimization', name: 'Route Optimization', icon: 'fa-solid fa-route', component: RouteOptimizationWidget, selectedSize: 'small' },
-                    { id: 'driver-performance', name: 'Driver Performance', icon: 'fa-solid fa-user-tie', component: DriverPerformanceWidget, selectedSize: 'small' },
-                    { id: 'maintenance-alerts', name: 'Maintenance Alerts', icon: 'fa-solid fa-tools', component: MaintenanceAlertsWidget, selectedSize: 'small' }
+                    { id: 'vehicle-status', name: 'Vehicle Status', icon: 'fa-solid fa-truck', component: 'vehicle-status-widget', selectedSize: 'small' },
+                    { id: 'fuel-efficiency', name: 'Fuel Efficiency', icon: 'fa-solid fa-gas-pump', component: 'fuel-efficiency-widget', selectedSize: 'small' },
+                    { id: 'route-optimization', name: 'Route Optimization', icon: 'fa-solid fa-route', component: 'route-optimization-widget', selectedSize: 'small' },
+                    { id: 'driver-performance', name: 'Driver Performance', icon: 'fa-solid fa-user-tie', component: 'driver-performance-widget', selectedSize: 'small' },
+                    { id: 'maintenance-alerts', name: 'Maintenance Alerts', icon: 'fa-solid fa-tools', component: 'maintenance-alerts-widget', selectedSize: 'small' }
                 ];
 
                 const addWidget = (widget) => {
