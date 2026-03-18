@@ -268,10 +268,10 @@
                                class="w-full border rounded px-3 py-2" placeholder="30" min="5">
                     </div>
                     <div>
-                        <label class="block text-sm font-medium mb-2">Protocol</label>
-                        <select v-model="exportModal.options.protocol" class="w-full border rounded px-3 py-2">
-                            <option value="https">HTTPS (for SharePoint)</option>
-                            <option value="http">HTTP (local dev)</option>
+                        <label class="block text-sm font-medium mb-2">Embed Type</label>
+                        <select v-model="exportModal.options.embedType" class="w-full border rounded px-3 py-2">
+                            <option value="iframe">Iframe (Recommended)</option>
+                            <option value="direct">Direct Web Component</option>
                         </select>
                     </div>
                 </div>
@@ -329,7 +329,7 @@
                         width: 'auto',
                         height: 'auto',
                         refreshInterval: 30,
-                        protocol: 'https'
+                        embedType: 'iframe'
                     }
                 });
                 
@@ -531,27 +531,52 @@
                         showTitle: true
                     };
                     
-                    let embedCode = '';
-                    
-                    // Create iframe with configured dimensions
-                    const iframeWidth = options.width !== 'auto' ? options.width : '400px';
-                    const iframeHeight = options.height !== 'auto' ? options.height : '200px';
-                    
-                    // Build the iframe src URL with widget configuration
-                    const protocol = options.protocol || 'https';
-                    const widgetUrl = `${protocol}://localhost:63342/cxs-hackaton-sharks/mycf-web/widgets/widget.html?widget=${widget.originalId || widget.id}&config=${encodeURIComponent(JSON.stringify(config))}`;
-                    
-                    console.log('Widget URL:', widgetUrl);
-                    
-                    if (options.refreshInterval && options.refreshInterval > 0) {
-                        embedCode += `<iframe src="${widgetUrl}&refresh=${options.refreshInterval}" `;
-                    } else {
-                        embedCode += `<iframe src="${widgetUrl}" `;
+                    // Add dimensions to config for direct embed
+                    if (options.embedType === 'direct') {
+                        if (options.width !== 'auto') config.width = options.width;
+                        if (options.height !== 'auto') config.height = options.height;
                     }
                     
-                    embedCode += `width="${iframeWidth}" height="${iframeHeight}" `;
-                    embedCode += `style="border: none; border-radius: 8px; box-shadow: 0 1px 3px rgba(0, 0, 0, 0.1);" `;
-                    embedCode += `scrolling="no" frameborder="0"></iframe>`;
+                    let embedCode = '';
+                    
+                    if (options.embedType === 'iframe') {
+                        // Generate iframe embed code
+                        const iframeWidth = options.width !== 'auto' ? options.width : '400px';
+                        const iframeHeight = options.height !== 'auto' ? options.height : '200px';
+                        
+                        const protocol = 'http';
+                        const widgetUrl = `${protocol}://localhost:63342/cxs-hackaton-sharks/mycf-web/widgets/widget.html?widget=${widget.originalId || widget.id}&config=${encodeURIComponent(JSON.stringify(config))}`;
+                        
+                        console.log('Widget URL:', widgetUrl);
+                        
+                        if (options.refreshInterval && options.refreshInterval > 0) {
+                            embedCode += `<iframe src="${widgetUrl}&refresh=${options.refreshInterval}" `;
+                        } else {
+                            embedCode += `<iframe src="${widgetUrl}" `;
+                        }
+                        
+                        embedCode += `width="${iframeWidth}" height="${iframeHeight}" `;
+                        embedCode += `style="border: none; border-radius: 8px; box-shadow: 0 1px 3px rgba(0, 0, 0, 0.1);" `;
+                        embedCode += `scrolling="no" frameborder="0"></iframe>`;
+                        
+                    } else {
+                        // Generate direct web component embed code
+                        embedCode += `<!-- Load Direct Web Component Embedder -->\n`;
+                        embedCode += `<script src="http://localhost:63342/cxs-hackaton-sharks/mycf-web/widgets/embed-direct.js"><\/script>\n\n`;
+                        
+                        embedCode += `<!-- Widget Container -->\n`;
+                        embedCode += `<div data-widget="${widget.originalId || widget.id}" `;
+                        
+                        if (Object.keys(config).length > 0) {
+                            embedCode += `data-config='${JSON.stringify(config)}' `;
+                        }
+                        
+                        if (options.refreshInterval && options.refreshInterval > 0) {
+                            embedCode += `data-refresh-interval="${options.refreshInterval}" `;
+                        }
+                        
+                        embedCode += `></div>`;
+                    }
                     
                     console.log('Generated embed code:', embedCode);
                     

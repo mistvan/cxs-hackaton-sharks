@@ -1,0 +1,102 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Direct Web Component Test</title>
+    <script src="https://cdn.tailwindcss.com"></script>
+    <style>
+        body { font-family: Arial, sans-serif; padding: 20px; background: #f5f5f5; }
+        .widget { margin: 20px 0; border: 1px solid #ddd; padding: 20px; background: white; border-radius: 8px; }
+        .widget h2 { margin-bottom: 15px; color: #333; }
+        .code-block { background: #f8f9fa; padding: 10px; border-radius: 4px; font-family: monospace; font-size: 12px; margin-top: 10px; }
+        .comparison { display: grid; grid-cols: 1 md:grid-cols-2; gap: 20px; }
+    </style>
+</head>
+<body>
+    <div class="max-w-6xl mx-auto">
+        <h1 class="text-3xl font-bold mb-8">Direct Web Component vs Iframe</h1>
+        
+        <div class="comparison">
+            <!-- Direct Web Component -->
+            <div class="widget">
+                <h2>🚀 Direct Web Component (Lightweight)</h2>
+                
+                <!-- Load Direct Web Component Embedder -->
+                <script src="http://localhost:63342/cxs-hackaton-sharks/mycf-web/widgets/embed-direct.js"></script>
+                
+                <!-- Widget Container -->
+                <div data-widget="driver-performance" 
+                     data-config='{"title": "Performance Score", "showTitle": true, "width": "350px"}' 
+                     data-refresh-interval="30"></div>
+                
+                <div class="code-block">
+                    &lt;script src="embed-direct.js"&gt;&lt;/script&gt;<br>
+                    &lt;div data-widget="driver-performance" data-config='...'&gt;&lt;/div&gt;
+                </div>
+                
+                <div class="text-sm text-gray-600 mt-2">
+                    ✅ Lightweight (~2KB)<br>
+                    ✅ Direct DOM integration<br>
+                    ✅ Responsive sizing<br>
+                    ✅ Better performance
+                </div>
+            </div>
+            
+            <!-- Iframe Version -->
+            <div class="widget">
+                <h2>📦 Iframe (Isolated)</h2>
+                
+                <iframe src="http://localhost:63342/cxs-hackaton-sharks/mycf-web/widgets/widget.html?widget=driver-performance&config=%7B%22title%22%3A%22Performance%20Score%22%2C%22showTitle%22%3Atrue%7D" 
+                        width="350px" height="200px" 
+                        style="border: none; border-radius: 8px; box-shadow: 0 1px 3px rgba(0, 0, 0, 0.1);" 
+                        scrolling="no" frameborder="0"></iframe>
+                
+                <div class="code-block">
+                    &lt;iframe src="widget.html?widget=driver-performance&config=..."&gt;&lt;/iframe&gt;
+                </div>
+                
+                <div class="text-sm text-gray-600 mt-2">
+                    ✅ Complete isolation<br>
+                    ✅ No CSS/JS conflicts<br>
+                    ✅ Works everywhere<br>
+                    ❌ Heavier (~10KB)
+                </div>
+            </div>
+        </div>
+        
+        <div class="widget">
+            <h2>🚗 Vehicle Status - Direct Web Component</h2>
+            <div data-widget="vehicle-status" 
+                 data-config='{"title": "Vehicle Status", "showTitle": true}'></div>
+        </div>
+        
+        <div class="widget">
+            <h2>⛽ Fuel Efficiency - Direct Web Component</h2>
+            <div data-widget="fuel-efficiency" 
+                 data-config='{"title": "Fuel Efficiency", "showTitle": true}'></div>
+        </div>
+        
+        <div class="widget">
+            <h2>🛠️ Manual Embedding Example</h2>
+            <div id="manual-widget-container"></div>
+            <button onclick="embedManualWidget()" class="mt-2 px-4 py-2 bg-blue-500 text-white rounded hover:bg-blue-600">
+                Embed Widget Manually
+            </button>
+        </div>
+    </div>
+
+    <script>
+        function embedManualWidget() {
+            // Manual embedding using the global function
+            embedWidget('route-optimization', {
+                title: 'Route Optimization - Manual',
+                showTitle: true
+            }, {
+                container: document.getElementById('manual-widget-container'),
+                refreshInterval: 30
+            });
+        }
+    </script>
+</body>
+</html>

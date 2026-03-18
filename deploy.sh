@@ -120,6 +120,12 @@ if [ ! -d ".git" ]; then
     echo "📦 Initializing Git repository..."
     git init
     git remote add origin https://github.com/$REPO.git
+else
+    # Check if GitHub remote exists, if not add it
+    if ! git remote get-url github >/dev/null 2>&1; then
+        echo "🔗 Adding GitHub remote..."
+        git remote add github https://github.com/$REPO.git
+    fi
 fi
 
 # Switch to main branch
@@ -138,7 +144,7 @@ git commit -m "Deploy widgets - $(date)"
 # Push to GitHub (will prompt for credentials if needed)
 echo "📤 Pushing to GitHub..."
 echo "🔐 If prompted, enter your GitHub credentials (or use Personal Access Token)"
-git push origin $BRANCH --force
+git push github $BRANCH --force
 
 echo "✅ Deployment complete!"
 echo "🌐 Your widgets are available at:"
