@@ -7,6 +7,16 @@
     <script src="https://unpkg.com/vue@3/dist/vue.global.js"></script>
     <script src="https://cdn.tailwindcss.com"></script>
     <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.4.0/css/all.min.css">
+    
+    <!-- Load API Configuration -->
+    <script src="api-config.js"></script>
+    
+    <!-- Load Widget Components -->
+    <script src="widgets/vehicle-status-widget.js"></script>
+    <script src="widgets/fuel-efficiency-widget.js"></script>
+    <script src="widgets/route-optimization-widget.js"></script>
+    <script src="widgets/driver-performance-widget.js"></script>
+    <script src="widgets/maintenance-alerts-widget.js"></script>
     <style>
         body {
             font-family: 'Segoe UI', Tahoma, Geneva, Verdana, sans-serif;
@@ -46,8 +56,29 @@
         }
         .widget-grid {
             display: grid;
-            grid-template-columns: repeat(auto-fit, minmax(300px, 1fr));
+            grid-template-columns: repeat(12, 1fr);
             gap: 1rem;
+            grid-auto-rows: minmax(120px, auto);
+        }
+        .widget-small {
+            grid-column: span 2;
+            grid-row: span 2;
+        }
+        .widget-medium {
+            grid-column: span 4;
+            grid-row: span 2;
+        }
+        .widget-large {
+            grid-column: span 6;
+            grid-row: span 3;
+        }
+        .widget-extra-large {
+            grid-column: span 8;
+            grid-row: span 3;
+        }
+        .widget-extra-large-portrait {
+            grid-column: span 4;
+            grid-row: span 5;
         }
     </style>
 </head>
@@ -103,6 +134,7 @@
 
             <!-- Dashboard Content -->
             <div class="flex-1 p-6 bg-gray-50 overflow-auto">
+            <div class="flex-1 p-6 bg-gray-50 overflow-auto">
                 <div class="mb-6 flex justify-between items-center">
                     <h1 class="text-2xl font-bold text-gray-800">Remoras Dashboard</h1>
                     <button @click="showWidgetPanel = !showWidgetPanel" 
@@ -115,12 +147,23 @@
                 <!-- Widget Panel -->
                 <div v-if="showWidgetPanel" class="mb-6 p-4 bg-white rounded-lg shadow-md">
                     <h3 class="text-lg font-semibold mb-3">Available Widgets</h3>
-                    <div class="grid grid-cols-2 md:grid-cols-5 gap-3">
+                    <div class="grid grid-cols-2 md:grid-cols-4 gap-3">
                         <div v-for="widget in availableWidgets" :key="widget.id"
-                             @click="addWidget(widget)"
-                             class="p-3 border-2 border-dashed border-gray-300 rounded-lg cursor-pointer hover:border-blue-500 hover:bg-blue-50 text-center">
+                             class="p-3 border-2 border-dashed border-gray-300 rounded-lg hover:border-blue-500 hover:bg-blue-50 text-center relative">
                             <i :class="[widget.icon, 'text-2xl mb-2']"></i>
-                            <p class="text-sm font-medium">{{ widget.name }}</p>
+                            <p class="text-sm font-medium mb-2">{{ widget.name }}</p>
+                            <select v-model="widget.selectedSize" 
+                                    class="text-xs border rounded px-2 py-1 bg-white w-full">
+                                <option value="small">Small</option>
+                                <option value="medium">Medium</option>
+                                <option value="large">Large</option>
+                                <option value="extra-large">Extra Large</option>
+                                <option value="extra-large-portrait">Extra Large Portrait</option>
+                            </select>
+                            <button @click="addWidget(widget)" 
+                                    class="mt-2 w-full bg-blue-500 text-white text-xs py-1 rounded hover:bg-blue-600">
+                                Add Widget
+                            </button>
                         </div>
                     </div>
                 </div>
@@ -135,11 +178,41 @@
                          :data-widget-id="widget.id"
                          @dragstart="handleDragStart(widget, $event)"
                          @dragend="handleDragEnd"
-                         class="widget bg-white rounded-lg shadow-md p-4 relative">
-                        <button @click="removeWidget(widget.id)" 
+                         :class="['widget bg-white rounded-lg shadow-md p-4 relative', `widget-${widget.size || 'small'}`]">
+                        <button @click="confirmRemoveWidget(widget.id)" 
                                 class="absolute top-2 right-2 text-gray-400 hover:text-red-500">
                             <i class="fa-solid fa-times"></i>
                         </button>
+                        
+                        <!-- Remove Confirmation Dialog -->
+                        <div v-if="widget.showRemoveConfirm" class="absolute inset-0 bg-white bg-opacity-95 rounded-lg flex items-center justify-center z-20">
+                            <div class="text-center p-4">
+                                <p class="text-sm font-medium mb-3">Remove this widget?</p>
+                                <div class="flex space-x-2 justify-center">
+                                    <button @click="removeWidget(widget.id)" 
+                                            class="px-3 py-1 bg-red-500 text-white text-xs rounded hover:bg-red-600">
+                                        Remove
+                                    </button>
+                                    <button @click="cancelRemove(widget.id)" 
+                                            class="px-3 py-1 bg-gray-300 text-gray-700 text-xs rounded hover:bg-gray-400">
+                                        Cancel
+                                    </button>
+                                </div>
+                            </div>
+                        </div>
+                        <button @click="showSizeMenu(widget.id)" 
+                                class="absolute top-2 right-8 text-gray-400 hover:text-blue-500">
+                            <i class="fa-solid fa-expand"></i>
+                        </button>
+                        
+                        <!-- Size Menu -->
+                        <div v-if="widget.showSizeMenu" class="absolute top-10 right-8 bg-white border rounded shadow-lg z-10 p-2">
+                            <div v-for="size in sizeOptions" :key="size.value" 
+                                 @click="changeWidgetSize(widget.id, size.value)"
+                                 class="px-2 py-1 text-xs hover:bg-gray-100 cursor-pointer">
+                                {{ size.label }}
+                            </div>
+                        </div>
                         <div class="flex items-center mb-3">
                             <i :class="[widget.icon, 'text-xl mr-3 text-blue-600']"></i>
                             <h3 class="text-lg font-semibold">{{ widget.name }}</h3>
@@ -154,92 +227,7 @@
     </div>
 
     <script>
-        const { createApp, ref } = Vue;
-
-        // Widget Components
-        const VehicleStatusWidget = {
-            template: `
-                <div class="space-y-2">
-                    <div class="flex justify-between items-center">
-                        <span class="text-sm text-gray-600">Active Vehicles</span>
-                        <span class="text-lg font-bold text-green-600">24</span>
-                    </div>
-                    <div class="flex justify-between items-center">
-                        <span class="text-sm text-gray-600">Idle Vehicles</span>
-                        <span class="text-lg font-bold text-orange-600">8</span>
-                    </div>
-                    <div class="flex justify-between items-center">
-                        <span class="text-sm text-gray-600">Maintenance</span>
-                        <span class="text-lg font-bold text-red-600">3</span>
-                    </div>
-                </div>
-            `
-        };
-
-        const FuelEfficiencyWidget = {
-            template: `
-                <div>
-                    <div class="text-center mb-3">
-                        <div class="text-3xl font-bold text-blue-600">7.2</div>
-                        <div class="text-sm text-gray-600">Avg L/100km</div>
-                    </div>
-                    <div class="w-full bg-gray-200 rounded-full h-2">
-                        <div class="bg-blue-600 h-2 rounded-full" style="width: 72%"></div>
-                    </div>
-                    <div class="text-xs text-gray-500 mt-1">12% improvement this month</div>
-                </div>
-            `
-        };
-
-        const RouteOptimizationWidget = {
-            template: `
-                <div class="space-y-2">
-                    <div class="flex items-center justify-between">
-                        <span class="text-sm text-gray-600">Active Routes</span>
-                        <span class="font-bold text-blue-600">12</span>
-                    </div>
-                    <div class="flex items-center justify-between">
-                        <span class="text-sm text-gray-600">Optimized Today</span>
-                        <span class="font-bold text-green-600">8</span>
-                    </div>
-                    <div class="text-xs text-gray-500">Saved 245 km this week</div>
-                </div>
-            `
-        };
-
-        const DriverPerformanceWidget = {
-            template: `
-                <div>
-                    <div class="space-y-3">
-                        <div>
-                            <div class="flex justify-between text-sm mb-1">
-                                <span>Score</span>
-                                <span class="font-bold">8.5/10</span>
-                            </div>
-                            <div class="w-full bg-gray-200 rounded-full h-2">
-                                <div class="bg-green-500 h-2 rounded-full" style="width: 85%"></div>
-                            </div>
-                        </div>
-                        <div class="text-xs text-gray-500">Top driver: José Torne</div>
-                    </div>
-                </div>
-            `
-        };
-
-        const MaintenanceAlertsWidget = {
-            template: `
-                <div class="space-y-2">
-                    <div class="flex items-center p-2 bg-red-50 rounded">
-                        <i class="fa-solid fa-exclamation-triangle text-red-500 mr-2"></i>
-                        <span class="text-sm">Oil change due - 2 vehicles</span>
-                    </div>
-                    <div class="flex items-center p-2 bg-orange-50 rounded">
-                        <i class="fa-solid fa-wrench text-orange-500 mr-2"></i>
-                        <span class="text-sm">Tire rotation - 1 vehicle</span>
-                    </div>
-                </div>
-            `
-        };
+        const { createApp, ref, computed, onMounted, onUnmounted } = Vue;
 
         createApp({
             setup() {
@@ -255,23 +243,68 @@
                 };
 
                 const availableWidgets = [
-                    { id: 'vehicle-status', name: 'Vehicle Status', icon: 'fa-solid fa-truck', component: VehicleStatusWidget },
-                    { id: 'fuel-efficiency', name: 'Fuel Efficiency', icon: 'fa-solid fa-gas-pump', component: FuelEfficiencyWidget },
-                    { id: 'route-optimization', name: 'Route Optimization', icon: 'fa-solid fa-route', component: RouteOptimizationWidget },
-                    { id: 'driver-performance', name: 'Driver Performance', icon: 'fa-solid fa-user-tie', component: DriverPerformanceWidget },
-                    { id: 'maintenance-alerts', name: 'Maintenance Alerts', icon: 'fa-solid fa-tools', component: MaintenanceAlertsWidget }
+                    { id: 'vehicle-status', name: 'Vehicle Status', icon: 'fa-solid fa-truck', component: 'vehicle-status-widget', selectedSize: 'small' },
+                    { id: 'fuel-efficiency', name: 'Fuel Efficiency', icon: 'fa-solid fa-gas-pump', component: 'fuel-efficiency-widget', selectedSize: 'small' },
+                    { id: 'route-optimization', name: 'Route Optimization', icon: 'fa-solid fa-route', component: 'route-optimization-widget', selectedSize: 'small' },
+                    { id: 'driver-performance', name: 'Driver Performance', icon: 'fa-solid fa-user-tie', component: 'driver-performance-widget', selectedSize: 'small' },
+                    { id: 'maintenance-alerts', name: 'Maintenance Alerts', icon: 'fa-solid fa-tools', component: 'maintenance-alerts-widget', selectedSize: 'small' }
                 ];
 
                 const addWidget = (widget) => {
-                    if (!dashboardWidgets.value.find(w => w.id === widget.id)) {
-                        dashboardWidgets.value.push({...widget});
-                    }
+                    const newWidget = {
+                        ...widget,
+                        id: `${widget.id}-${Date.now()}`,
+                        uniqueId: `${widget.id}-${Date.now()}`,
+                        size: widget.selectedSize || 'small',
+                        showSizeMenu: false,
+                        showRemoveConfirm: false
+                    };
+                    dashboardWidgets.value.push(newWidget);
                     showWidgetPanel.value = false;
                 };
 
                 const removeWidget = (widgetId) => {
                     dashboardWidgets.value = dashboardWidgets.value.filter(w => w.id !== widgetId);
                 };
+
+                const confirmRemoveWidget = (widgetId) => {
+                    const widget = dashboardWidgets.value.find(w => w.id === widgetId);
+                    if (widget) {
+                        widget.showRemoveConfirm = true;
+                    }
+                };
+
+                const cancelRemove = (widgetId) => {
+                    const widget = dashboardWidgets.value.find(w => w.id === widgetId);
+                    if (widget) {
+                        widget.showRemoveConfirm = false;
+                    }
+                };
+
+                const showSizeMenu = (widgetId) => {
+                    const widget = dashboardWidgets.value.find(w => w.id === widgetId);
+                    if (widget) {
+                        // Close all other menus first
+                        dashboardWidgets.value.forEach(w => w.showSizeMenu = false);
+                        widget.showSizeMenu = true;
+                    }
+                };
+
+                const changeWidgetSize = (widgetId, newSize) => {
+                    const widget = dashboardWidgets.value.find(w => w.id === widgetId);
+                    if (widget) {
+                        widget.size = newSize;
+                        widget.showSizeMenu = false;
+                    }
+                };
+
+                const sizeOptions = [
+                    { value: 'small', label: 'Small' },
+                    { value: 'medium', label: 'Medium' },
+                    { value: 'large', label: 'Large' },
+                    { value: 'extra-large', label: 'Extra Large' },
+                    { value: 'extra-large-portrait', label: 'Extra Large Portrait' }
+                ];
 
                 const handleDragStart = (widget, event) => {
                     draggedWidget.value = widget;
@@ -323,7 +356,7 @@
                     { label: 'Temperature', icon: 'fa-solid fa-thermometer-half', active: false },
                     { label: 'Drivers', icon: 'fa-solid fa-user-circle', active: false },
                     { label: 'Watea', icon: 'fa-solid fa-w', active: false },
-                    { label: 'Settings, Alerts & Locati...', icon: 'fa-solid fa-sliders', active: false },
+                    { label: 'Settings, Alerts & Location', icon: 'fa-solid fa-sliders', active: false },
                 ];
 
                 const headerTabs = ['Dashboard'];
@@ -338,6 +371,11 @@
                     availableWidgets,
                     addWidget,
                     removeWidget,
+                    confirmRemoveWidget,
+                    cancelRemove,
+                    showSizeMenu,
+                    changeWidgetSize,
+                    sizeOptions,
                     handleDragStart,
                     handleDragEnd,
                     handleDragOver,
