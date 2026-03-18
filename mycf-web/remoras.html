@@ -236,6 +236,29 @@
                 const dashboardWidgets = ref([]);
                 const draggedWidget = ref(null);
                 
+                // Load dashboard state from localStorage on initialization
+                const loadDashboardState = () => {
+                    const savedDashboard = localStorage.getItem('dashboard');
+                    if (savedDashboard) {
+                        try {
+                            const parsed = JSON.parse(savedDashboard);
+                            dashboardWidgets.value = parsed.widgets || [];
+                        } catch (e) {
+                            console.error('Failed to load dashboard state:', e);
+                            dashboardWidgets.value = [];
+                        }
+                    }
+                };
+                
+                // Save dashboard state to localStorage
+                const saveDashboardState = () => {
+                    const dashboardState = {
+                        widgets: dashboardWidgets.value,
+                        lastSaved: new Date().toISOString()
+                    };
+                    localStorage.setItem('dashboard', JSON.stringify(dashboardState));
+                };
+                
                 const handleNavClick = (item) => {
                     if (item.label === 'Live Map & Journeys') {
                         window.location.href = 'index.html';
@@ -261,10 +284,12 @@
                     };
                     dashboardWidgets.value.push(newWidget);
                     showWidgetPanel.value = false;
+                    saveDashboardState(); // Save after adding widget
                 };
 
                 const removeWidget = (widgetId) => {
                     dashboardWidgets.value = dashboardWidgets.value.filter(w => w.id !== widgetId);
+                    saveDashboardState(); // Save after removing widget
                 };
 
                 const confirmRemoveWidget = (widgetId) => {
@@ -295,6 +320,7 @@
                     if (widget) {
                         widget.size = newSize;
                         widget.showSizeMenu = false;
+                        saveDashboardState(); // Save after changing widget size
                     }
                 };
 
@@ -340,6 +366,7 @@
                             if (draggedIndex !== -1 && targetIndex !== -1 && draggedIndex !== targetIndex) {
                                 const [removed] = dashboardWidgets.value.splice(draggedIndex, 1);
                                 dashboardWidgets.value.splice(targetIndex, 0, removed);
+                                saveDashboardState(); // Save after reordering widgets
                             }
                         }
                     }
@@ -361,6 +388,11 @@
 
                 const headerTabs = ['Dashboard'];
 
+                // Load dashboard state on component mount
+                onMounted(() => {
+                    loadDashboardState();
+                });
+
                 return {
                     navItems,
                     headerTabs,
@@ -380,7 +412,9 @@
                     handleDragEnd,
                     handleDragOver,
                     handleDragLeave,
-                    handleDrop
+                    handleDrop,
+                    saveDashboardState,
+                    loadDashboardState
                 };
             }
         }).mount('#app');
