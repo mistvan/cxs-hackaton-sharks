@@ -1,0 +1,125 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Widget</title>
+    <style>
+        body {
+            margin: 0;
+            padding: 0;
+            font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif;
+            background: transparent;
+            overflow: hidden;
+        }
+    </style>
+</head>
+<body>
+    <!-- Parse URL parameters and create widget -->
+    <script>
+        // Parse URL parameters
+        const urlParams = new URLSearchParams(window.location.search);
+        const widgetId = urlParams.get('widget') || 'driver-performance';
+        const configParam = urlParams.get('config');
+        const refreshParam = urlParams.get('refresh');
+
+        // Widget component mapping
+        const widgetComponents = {
+            'driver-performance': 'driver-performance-widget',
+            'vehicle-status': 'vehicle-status-widget',
+            'fuel-efficiency': 'fuel-efficiency-widget',
+            'route-optimization': 'route-optimization-widget',
+            'maintenance-alerts': 'maintenance-alerts-widget'
+        };
+
+        // Parse configuration
+        let widgetConfig = {
+            title: 'Widget',
+            showTitle: true
+        };
+
+        if (configParam) {
+            try {
+                widgetConfig = JSON.parse(decodeURIComponent(configParam));
+            } catch (e) {
+                console.error('Invalid config parameter:', e);
+            }
+        }
+
+        // Create and insert widget
+        function initWidget() {
+            // Clear body
+            document.body.innerHTML = '';
+            
+            // Get widget component name
+            const widgetComponent = widgetComponents[widgetId];
+            if (!widgetComponent) {
+                document.body.innerHTML = '<div style="padding: 20px; color: red;">Unknown widget: ' + widgetId + '</div>';
+                return;
+            }
+            
+            // Create widget element
+            const widget = document.createElement(widgetComponent);
+            
+            // Set configuration
+            widget.setAttribute('config', JSON.stringify(widgetConfig));
+            
+            // Set refresh interval if provided
+            if (refreshParam && !isNaN(refreshParam)) {
+                widget.setAttribute('refresh-interval', refreshParam);
+            }
+            
+            // Add widget to body
+            document.body.appendChild(widget);
+        }
+
+        // Load API configuration first, then widget component
+        function loadDependencies() {
+            // Load API config
+            const apiScript = document.createElement('script');
+            apiScript.src = '../api-config.js';
+            apiScript.onload = () => {
+                // API config loaded, now load widget component
+                const widgetScript = document.createElement('script');
+                widgetScript.src = `${widgetId}-widget.js`;
+                widgetScript.onload = initWidget;
+                widgetScript.onerror = () => {
+                    document.body.innerHTML = '<div style="padding: 20px; color: red;">Failed to load widget: ' + widgetId + '</div>';
+                };
+                document.head.appendChild(widgetScript);
+            };
+            apiScript.onerror = () => {
+                console.warn('API config not found, proceeding without it');
+                // Proceed without API config (some widgets work without it)
+                const widgetScript = document.createElement('script');
+                widgetScript.src = `${widgetId}-widget.js`;
+                widgetScript.onload = initWidget;
+                widgetScript.onerror = () => {
+                    document.body.innerHTML = '<div style="padding: 20px; color: red;">Failed to load widget: ' + widgetId + '</div>';
+                };
+                document.head.appendChild(widgetScript);
+            };
+            document.head.appendChild(apiScript);
+        }
+
+        // Auto-refresh functionality
+        let refreshInterval = null;
+        if (refreshParam && !isNaN(refreshParam)) {
+            const intervalMs = parseInt(refreshParam) * 1000;
+            refreshInterval = setInterval(() => {
+                initWidget();
+            }, intervalMs);
+        }
+
+        // Cleanup on page unload
+        window.addEventListener('beforeunload', () => {
+            if (refreshInterval) {
+                clearInterval(refreshInterval);
+            }
+        });
+
+        // Start loading dependencies
+        loadDependencies();
+    </script>
+</body>
+</html>
