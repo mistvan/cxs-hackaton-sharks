@@ -1,0 +1,106 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Widget Preview</title>
+    <style>
+        body {
+            margin: 0;
+            padding: 0;
+            font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif;
+            background: transparent;
+            overflow: hidden;
+        }
+        .widget-container {
+            width: 100%;
+            height: 100%;
+            box-sizing: border-box;
+        }
+    </style>
+</head>
+<body>
+    <div class="widget-container" id="widgetContainer">
+        <!-- Widget will be inserted here -->
+    </div>
+
+    <!-- Load Widget Components -->
+    <script src="driver-performance-widget.js"></script>
+    <script src="vehicle-status-widget.js"></script>
+    <script src="fuel-efficiency-widget.js"></script>
+    <script src="route-optimization-widget.js"></script>
+    <script src="maintenance-alerts-widget.js"></script>
+
+    <script>
+        // Parse URL parameters
+        const urlParams = new URLSearchParams(window.location.search);
+        const widgetId = urlParams.get('widget');
+        const configParam = urlParams.get('config');
+        const refreshParam = urlParams.get('refresh');
+
+        // Widget component mapping
+        const widgetComponents = {
+            'driver-performance': 'driver-performance-widget',
+            'vehicle-status': 'vehicle-status-widget',
+            'fuel-efficiency': 'fuel-efficiency-widget',
+            'route-optimization': 'route-optimization-widget',
+            'maintenance-alerts': 'maintenance-alerts-widget'
+        };
+
+        // Parse configuration
+        let widgetConfig = {
+            title: 'Widget',
+            showTitle: true
+        };
+
+        if (configParam) {
+            try {
+                widgetConfig = JSON.parse(decodeURIComponent(configParam));
+            } catch (e) {
+                console.error('Invalid config parameter:', e);
+            }
+        }
+
+        // Create and insert widget
+        function initWidget() {
+            const container = document.getElementById('widgetContainer');
+            const widgetTag = widgetComponents[widgetId] || 'driver-performance-widget';
+            
+            // Create widget element
+            const widget = document.createElement(widgetTag);
+            
+            // Set configuration
+            widget.setAttribute('config', JSON.stringify(widgetConfig));
+            
+            // Set refresh interval if provided
+            if (refreshParam && !isNaN(refreshParam)) {
+                widget.setAttribute('refresh-interval', refreshParam);
+            }
+            
+            // Clear container and add widget
+            container.innerHTML = '';
+            container.appendChild(widget);
+        }
+
+        // Auto-refresh functionality
+        let refreshInterval = null;
+        if (refreshParam && !isNaN(refreshParam)) {
+            const intervalMs = parseInt(refreshParam) * 1000;
+            refreshInterval = setInterval(() => {
+                // Refresh widget data by re-initializing
+                initWidget();
+            }, intervalMs);
+        }
+
+        // Initialize widget when page loads
+        document.addEventListener('DOMContentLoaded', initWidget);
+
+        // Cleanup on page unload
+        window.addEventListener('beforeunload', () => {
+            if (refreshInterval) {
+                clearInterval(refreshInterval);
+            }
+        });
+    </script>
+</body>
+</html>

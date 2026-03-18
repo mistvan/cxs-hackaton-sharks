@@ -17,6 +17,7 @@
     <script src="widgets/route-optimization-widget.js"></script>
     <script src="widgets/driver-performance-widget.js"></script>
     <script src="widgets/maintenance-alerts-widget.js"></script>
+    <script src="widgets/widget-builder.js"></script>
     <style>
         body {
             font-family: 'Segoe UI', Tahoma, Geneva, Verdana, sans-serif;
@@ -204,6 +205,10 @@
                                 class="absolute top-2 right-8 text-gray-400 hover:text-blue-500">
                             <i class="fa-solid fa-expand"></i>
                         </button>
+                        <button @click="showExportModal(widget)" 
+                                class="absolute top-2 right-14 text-gray-400 hover:text-green-500">
+                            <i class="fa-solid fa-download"></i>
+                        </button>
                         
                         <!-- Size Menu -->
                         <div v-if="widget.showSizeMenu" class="absolute top-10 right-8 bg-white border rounded shadow-lg z-10 p-2">
@@ -224,6 +229,86 @@
                 </div>
             </div>
         </main>
+
+        <!-- Export Modal -->
+        <div v-if="exportModal.show" class="fixed inset-0 bg-black bg-opacity-50 flex items-center justify-center z-50">
+            <div class="bg-white rounded-lg p-6 max-w-3xl w-full max-h-[80vh] overflow-y-auto">
+                <div class="flex justify-between items-center mb-4">
+                    <h2 class="text-xl font-bold">Export Widget: {{ exportModal.widget?.name }}</h2>
+                    <button @click="closeExportModal" class="text-gray-400 hover:text-gray-600">
+                        <i class="fa-solid fa-times"></i>
+                    </button>
+                </div>
+
+                <div class="grid grid-cols-1 md:grid-cols-4 gap-4 mb-4">
+                    <div>
+                        <label class="block text-sm font-medium mb-2">Width</label>
+                        <select v-model="exportModal.options.width" class="w-full border rounded px-3 py-2">
+                            <option value="auto">Auto</option>
+                            <option value="200px">200px</option>
+                            <option value="300px">300px</option>
+                            <option value="400px">400px</option>
+                            <option value="500px">500px</option>
+                            <option value="100%">100%</option>
+                        </select>
+                    </div>
+                    <div>
+                        <label class="block text-sm font-medium mb-2">Height</label>
+                        <select v-model="exportModal.options.height" class="w-full border rounded px-3 py-2">
+                            <option value="auto">Auto</option>
+                            <option value="150px">150px</option>
+                            <option value="200px">200px</option>
+                            <option value="250px">250px</option>
+                            <option value="300px">300px</option>
+                        </select>
+                    </div>
+                    <div>
+                        <label class="block text-sm font-medium mb-2">Refresh Interval (seconds)</label>
+                        <input type="number" v-model="exportModal.options.refreshInterval" 
+                               class="w-full border rounded px-3 py-2" placeholder="30" min="5">
+                    </div>
+                    <div>
+                        <label class="block text-sm font-medium mb-2">Protocol</label>
+                        <select v-model="exportModal.options.protocol" class="w-full border rounded px-3 py-2">
+                            <option value="https">HTTPS (for SharePoint)</option>
+                            <option value="http">HTTP (local dev)</option>
+                        </select>
+                    </div>
+                </div>
+
+                <div class="mb-4">
+                    <div class="flex justify-between items-center mb-2">
+                        <label class="block text-sm font-medium">Generated Embed Code</label>
+                        <div class="text-xs text-gray-500">
+                            Size: {{ exportModal.codeSize }} bytes
+                        </div>
+                    </div>
+                    <textarea v-model="exportModal.generatedCode" 
+                              class="w-full h-32 border rounded p-2 font-mono text-xs"
+                              readonly></textarea>
+                </div>
+
+                <div class="flex justify-between space-x-3">
+                    <div class="flex space-x-2">
+                        <button @click="copyEmbedCode" 
+                                class="px-4 py-2 bg-blue-500 text-white rounded hover:bg-blue-600 flex items-center space-x-2">
+                            <i class="fa-solid fa-copy"></i>
+                            <span>Copy Code</span>
+                        </button>
+                        <button @click="downloadWidget" 
+                                class="px-4 py-2 bg-green-500 text-white rounded hover:bg-green-600 flex items-center space-x-2">
+                            <i class="fa-solid fa-download"></i>
+                            <span>Download</span>
+                        </button>
+                    </div>
+                    <button @click="previewWidget" 
+                            class="px-4 py-2 bg-purple-500 text-white rounded hover:bg-purple-600 flex items-center space-x-2">
+                        <i class="fa-solid fa-eye"></i>
+                        <span>Preview</span>
+                    </button>
+                </div>
+            </div>
+        </div>
     </div>
 
     <script>
@@ -235,6 +320,18 @@
                 const showWidgetPanel = ref(false);
                 const dashboardWidgets = ref([]);
                 const draggedWidget = ref(null);
+                const exportModal = ref({
+                    show: false,
+                    widget: null,
+                    generatedCode: '',
+                    codeSize: 0,
+                    options: {
+                        width: 'auto',
+                        height: 'auto',
+                        refreshInterval: 30,
+                        protocol: 'https'
+                    }
+                });
                 
                 // Load dashboard state from localStorage on initialization
                 const loadDashboardState = () => {
@@ -278,6 +375,7 @@
                         ...widget,
                         id: `${widget.id}-${Date.now()}`,
                         uniqueId: `${widget.id}-${Date.now()}`,
+                        originalId: widget.id, // Keep the original widget ID for export
                         size: widget.selectedSize || 'small',
                         showSizeMenu: false,
                         showRemoveConfirm: false
@@ -393,6 +491,200 @@
                     loadDashboardState();
                 });
 
+                // Export functionality
+                const showExportModal = (widget) => {
+                    exportModal.value.widget = widget;
+                    exportModal.value.show = true;
+                    generateEmbedCode();
+                };
+
+                const closeExportModal = () => {
+                    exportModal.value.show = false;
+                    exportModal.value.widget = null;
+                    exportModal.value.generatedCode = '';
+                };
+
+                const minifyCode = (code) => {
+                    if (!exportModal.value.options.minify) return code;
+                    return code
+                        .replace(/\s+/g, ' ')
+                        .replace(/\/\*[\s\S]*?\*\//g, '')
+                        .replace(/\/\/.*$/gm, '')
+                        .replace(/>\s+</g, '><')
+                        .trim();
+                };
+
+                const generateEmbedCode = () => {
+                    const widget = exportModal.value.widget;
+                    const options = exportModal.value.options || exportModal.value;
+                    
+                    console.log('Generating embed code for widget:', widget);
+                    console.log('Options:', options);
+                    
+                    if (!widget) {
+                        console.error('No widget found in export modal');
+                        return;
+                    }
+                    
+                    let config = {
+                        title: widget.name,
+                        showTitle: true
+                    };
+                    
+                    let embedCode = '';
+                    
+                    // Create iframe with configured dimensions
+                    const iframeWidth = options.width !== 'auto' ? options.width : '400px';
+                    const iframeHeight = options.height !== 'auto' ? options.height : '200px';
+                    
+                    // Build the iframe src URL with widget configuration
+                    const protocol = options.protocol || 'https';
+                    const widgetUrl = `${protocol}://localhost:63342/cxs-hackaton-sharks/mycf-web/widgets/widget.html?widget=${widget.originalId || widget.id}&config=${encodeURIComponent(JSON.stringify(config))}`;
+                    
+                    console.log('Widget URL:', widgetUrl);
+                    
+                    if (options.refreshInterval && options.refreshInterval > 0) {
+                        embedCode += `<iframe src="${widgetUrl}&refresh=${options.refreshInterval}" `;
+                    } else {
+                        embedCode += `<iframe src="${widgetUrl}" `;
+                    }
+                    
+                    embedCode += `width="${iframeWidth}" height="${iframeHeight}" `;
+                    embedCode += `style="border: none; border-radius: 8px; box-shadow: 0 1px 3px rgba(0, 0, 0, 0.1);" `;
+                    embedCode += `scrolling="no" frameborder="0"></iframe>`;
+                    
+                    console.log('Generated embed code:', embedCode);
+                    
+                    exportModal.value.generatedCode = embedCode;
+                    exportModal.value.codeSize = new Blob([exportModal.value.generatedCode]).size;
+                };
+
+                const copyEmbedCode = async () => {
+                    try {
+                        await navigator.clipboard.writeText(exportModal.value.generatedCode);
+                        alert('Embed code copied to clipboard!');
+                    } catch (err) {
+                        console.error('Failed to copy:', err);
+                        alert('Failed to copy embed code');
+                    }
+                };
+
+                const downloadWidget = () => {
+                    const widget = exportModal.value.widget;
+                    const filename = `${widget.originalId || widget.id}-widget-${Date.now()}.html`;
+                    
+                    const htmlContent = `<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>${widget.name} Widget</title>
+</head>
+<body>
+    <h1>${widget.name} Widget Preview</h1>
+    ${exportModal.value.generatedCode}
+</body>
+</html>`;
+                    
+                    const blob = new Blob([htmlContent], { type: 'text/html' });
+                    const url = URL.createObjectURL(blob);
+                    const a = document.createElement('a');
+                    a.href = url;
+                    a.download = filename;
+                    document.body.appendChild(a);
+                    a.click();
+                    document.body.removeChild(a);
+                    URL.revokeObjectURL(url);
+                };
+
+                const previewWidget = () => {
+                    const widget = exportModal.value.widget;
+                    const options = exportModal.value.options;
+                    
+                    const iframeWidth = options.width !== 'auto' ? options.width : '600px';
+                    const iframeHeight = options.height !== 'auto' ? options.height : '400px';
+                    
+                    const previewWindow = window.open('', '_blank', `width=${parseInt(iframeWidth) + 100}, height=${parseInt(iframeHeight) + 100}`);
+                    
+                    // Build the iframe src URL with widget configuration
+                    const config = {
+                        title: widget.name,
+                        showTitle: true
+                    };
+                    
+                    const widgetUrl = `${exportModal.options.protocol}://localhost:63342/cxs-hackaton-sharks/mycf-web/widgets/widget.html?widget=${widget.originalId || widget.id}&config=${encodeURIComponent(JSON.stringify(config))}`;
+                    
+                    let iframeSrc = widgetUrl;
+                    if (options.refreshInterval && options.refreshInterval > 0) {
+                        iframeSrc += `&refresh=${options.refreshInterval}`;
+                    }
+                    
+                    previewWindow.document.write(`
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>${widget.name} Widget Preview</title>
+    <style>
+        body { 
+            font-family: Arial, sans-serif; 
+            padding: 20px; 
+            background: #f5f5f5;
+            margin: 0;
+        }
+        .preview-container {
+            max-width: 800px;
+            margin: 0 auto;
+        }
+        .preview-header {
+            background: white;
+            padding: 20px;
+            border-radius: 8px;
+            margin-bottom: 20px;
+            box-shadow: 0 1px 3px rgba(0, 0, 0, 0.1);
+        }
+        .widget-wrapper {
+            background: white;
+            padding: 20px;
+            border-radius: 8px;
+            box-shadow: 0 1px 3px rgba(0, 0, 0, 0.1);
+            display: flex;
+            justify-content: center;
+            align-items: center;
+            min-height: 200px;
+        }
+        iframe {
+            border: none;
+            border-radius: 8px;
+            box-shadow: 0 1px 3px rgba(0, 0, 0, 0.1);
+        }
+    </style>
+</head>
+<body>
+    <div class="preview-container">
+        <div class="preview-header">
+            <h1>${widget.name} Widget Preview</h1>
+            <p>This is how your widget will appear when embedded on a website.</p>
+            <p><strong>Configuration:</strong> Width: ${options.width}, Height: ${options.height}, Refresh: ${options.refreshInterval}s</p>
+            <p><strong>Embed Code:</strong> iframe with configured dimensions</p>
+        </div>
+        <div class="widget-wrapper">
+            <iframe src="${iframeSrc}" width="${iframeWidth}" height="${iframeHeight}" scrolling="no" frameborder="0"></iframe>
+        </div>
+    </div>
+</body>
+</html>`);
+                    previewWindow.document.close();
+                };
+
+                // Watch for options changes and regenerate code
+                Vue.watch(() => exportModal.value.options, () => {
+                    if (exportModal.value.show) {
+                        generateEmbedCode();
+                    }
+                }, { deep: true });
+
                 return {
                     navItems,
                     headerTabs,
@@ -414,7 +706,14 @@
                     handleDragLeave,
                     handleDrop,
                     saveDashboardState,
-                    loadDashboardState
+                    loadDashboardState,
+                    exportModal,
+                    showExportModal,
+                    closeExportModal,
+                    generateEmbedCode,
+                    copyEmbedCode,
+                    downloadWidget,
+                    previewWidget
                 };
             }
         }).mount('#app');
