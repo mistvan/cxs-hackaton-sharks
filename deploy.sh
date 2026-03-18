@@ -131,10 +131,11 @@ fi
 # Switch to main branch
 git checkout $BRANCH 2>/dev/null || git checkout -b $BRANCH
 
-# Copy build to root (for GitHub Pages)
+# Copy build to docs folder (for GitHub Pages)
 echo "📋 Preparing for GitHub Pages..."
-rm -rf widgets api index.html 2>/dev/null || true
-cp -r $BUILD_DIR/* .
+rm -rf docs 2>/dev/null || true
+mkdir -p docs
+cp -r $BUILD_DIR/* docs/
 
 # Add and commit changes
 echo "💾 Committing changes..."
@@ -154,7 +155,7 @@ echo "📝 Test page:"
 echo "https://mistvan.github.io/cxs-hackaton-sharks/index.html"
 echo ""
 echo "⚙️  Don't forget to enable GitHub Pages in repository settings:"
-echo "Settings → Pages → Source: Deploy from a branch → main → / (root)"
+echo "Settings → Pages → Source: Deploy from a branch → main → /docs"
 echo ""
 echo "🔐 For private repos, GitHub Pages still works and is public by default!"
 echo "   Your code remains private, but the built site is public."
