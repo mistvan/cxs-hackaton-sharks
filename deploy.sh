@@ -148,10 +148,10 @@ git push github $BRANCH --force
 
 echo "✅ Deployment complete!"
 echo "🌐 Your widgets are available at:"
-echo "https://yourusername.github.io/cxs-hackaton-sharks-widgets/"
+echo "https://mistvan.github.io/cxs-hackaton-sharks/"
 echo ""
 echo "📝 Test page:"
-echo "https://yourusername.github.io/cxs-hackaton-sharks-widgets/index.html"
+echo "https://mistvan.github.io/cxs-hackaton-sharks/index.html"
 echo ""
 echo "⚙️  Don't forget to enable GitHub Pages in repository settings:"
 echo "Settings → Pages → Source: Deploy from a branch → main → / (root)"
